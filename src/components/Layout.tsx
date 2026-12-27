@@ -3,6 +3,7 @@ import { LuLayoutDashboard, LuShoppingCart, LuPackage, LuFactory, LuUsers, LuWal
 import { useStore, me } from '../store';
 import type { Role } from '../types';
 import { lowStock } from '../lib/selectors';
+import { CLOUD } from '../cloud/config';
 
 export const PAGES = [
   { id: 'overview', label: 'Overview', icon: LuLayoutDashboard, roles: ['owner', 'manager'] },
@@ -36,20 +37,20 @@ export function Layout({ page, go, children }: { page: PageId; go: (p: PageId) =
         {p.id === 'inventory' && low > 0 && <span className="ml-auto rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-slate-900">{low}</span>}
         {p.id === 'deliveries' && pending > 0 && <span className="ml-auto rounded-full bg-cyan-400 px-1.5 text-[11px] font-bold text-slate-900">{pending}</span>}
       </a></li>)}</ul>
-    <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-400">All figures are fictional demonstration data.</div>
+    <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-400">{CLOUD ? 'Connected to Supabase.' : 'All figures are fictional demonstration data.'}</div>
   </nav>;
   return <div className={'min-h-dvh lg:pl-60 ' + (s.prefs.compact ? 'compact' : '')}>
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">{nav}</aside>
     {open && <div className="fixed inset-0 z-40 lg:hidden"><div className="absolute inset-0 bg-slate-900/50" onClick={() => setOpen(false)} /><aside className="relative h-full w-64">{nav}</aside></div>}
     <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6">
       <button className="btn btn-secondary !px-2 lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><LuMenu className="text-lg" /></button>
-      <div className="min-w-0 flex-1"><div className="truncate font-semibold text-brand-950">{s.business.name}</div><div className="truncate text-xs text-slate-500">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · Demo data</div></div>
+      <div className="min-w-0 flex-1"><div className="truncate font-semibold text-brand-950">{s.business.name}</div><div className="truncate text-xs text-slate-500">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}{CLOUD ? '' : ' · Demo data'}</div></div>
       <label className="flex items-center gap-2"><span className="hidden text-xs text-slate-500 sm:inline">Viewing as</span>
         <select aria-label="Viewing as" className="input !w-auto max-w-44 !py-1.5" value={user.id} onChange={e => {
           const u = s.staff.find(x => x.id === e.target.value)!;
           run(st => ({ ...st, currentStaffId: u.id }), `Now viewing as ${u.name} (${u.role})`);
           if (!allowed(u.role).some(p => p.id === page)) go(allowed(u.role)[0].id);
-        }}>{s.staff.filter(x => x.active).map(x => <option key={x.id} value={x.id}>{x.name.split(' ')[0]} · {x.role === 'owner' ? 'Owner' : x.role === 'manager' ? 'Manager' : 'Attendant'}</option>)}</select>
+        }}>{s.staff.filter(x => CLOUD ? x.id === s.currentStaffId : x.active).map(x => <option key={x.id} value={x.id}>{x.name.split(' ')[0]} · {x.role === 'owner' ? 'Owner' : x.role === 'manager' ? 'Manager' : 'Attendant'}</option>)}</select>
       </label>
     </header>
     <main className="mx-auto max-w-7xl p-4 sm:p-6">{children}</main>

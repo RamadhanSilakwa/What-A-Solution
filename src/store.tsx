@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { State } from './types';
+import type { State, Op } from './types';
 import { seed } from './data/seed';
 
 const DEMO_KEY = 'was-prototype-v1';
@@ -14,6 +14,14 @@ interface Ctx {
   run: (fn: (s: State) => State, ok: string) => boolean;
   notify: (text: string, kind?: Toast['kind']) => void;
   reset: () => void;
+  /** For money and stock. In Supabase mode the server applies the change first; nothing changes on screen if it refuses.
+      Resolves to the new state, or null if refused. */
+  commit: (fn: (s: State) => State, ok: string) => Promise<State | null>;
+}
+export interface Server {
+  send: (ops: Op[]) => Promise<void>;
+  /** Fresh copy of everything the server holds. */
+  fetch: () => Promise<Partial<State>>;
 }
 const StoreContext = createContext<Ctx>(null!);
 export const useStore = () => useContext(StoreContext);
@@ -23,12 +31,13 @@ interface Props {
   initial?: (cached: State | null) => State;
   /** Saves changes to a server. Returns null when a change is local only. */
   sync?: (prev: State, next: State) => Promise<unknown> | null;
+  server?: Server;
 }
-export function StoreProvider({ children, storageKey = DEMO_KEY, initial = cached => cached ?? seed(), sync }: Props) {
+export function StoreProvider({ children, storageKey = DEMO_KEY, initial = cached => cached ?? seed(), sync, server }: Props) {
   const [s, setS] = useState<State>(() => initial(load(storageKey)));
   const ref = useRef(s);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  useEffect(() => { try { localStorage.setItem(storageKey, JSON.stringify(sync ? { ...s, customers: [] } : s)); } catch { /* keep working in memory */ } }, [s]);
+  useEffect(() => { try { localStorage.setItem(storageKey, JSON.stringify(server ? { ...s, customers: [], sales: [], payments: [], movements: [], production: [] } : s)); } catch { /* keep working in memory */ } }, [s]);
   const notify: Ctx['notify'] = (text, kind = 'ok') => {
     const id = Date.now() + Math.random();
     setToasts(t => [...t.slice(-2), { id, text, kind }]);
@@ -53,11 +62,40 @@ export function StoreProvider({ children, storageKey = DEMO_KEY, initial = cache
     }
     catch (e) { notify((e as Error).message, 'error'); return false; }
   };
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const commit: Ctx['commit'] = async (fn, ok) => {
+    if (busy.current) return null;
+    let next: State, ops: Op[];
+    try { ({ pending: ops = [], ...next } = fn(ref.current)); }
+    catch (e) { notify((e as Error).message, 'error'); return null; }
+    if (!server) { apply(next); notify(ok); return next; }
+    busy.current = true; setSaving(true);
+    try {
+      await server.send(ops);
+      // saved: show the server's numbers (receipt numbers, stock after other tills)
+      try { next = { ...next, ...await server.fetch() }; notify(ok); }
+      catch { notify('Saved, but the screen could not refresh. Reload the page.', 'error'); }
+      apply(next); return next;
+    } catch (e) {
+      notify(`Not saved: ${(e as Error).message}`, 'error');
+      await server.fetch().then(d => apply({ ...ref.current, ...d })).catch(() => {});
+      return null;
+    } finally { busy.current = false; setSaving(false); }
+  };
+  // pick up other people's changes when returning to the tab
+  useEffect(() => {
+    if (!server) return;
+    const f = () => { if (!busy.current) server.fetch().then(d => { if (!busy.current) apply({ ...ref.current, ...d }); }).catch(() => {}); };
+    addEventListener('focus', f); return () => removeEventListener('focus', f);
+  }, [server]);
   const reset = () => {
     if (sync) return notify('Restoring demo data is only available in demo mode.', 'error');
     apply(seed()); notify('Demonstration data restored.');
   };
-  return <StoreContext.Provider value={{ s, toasts, run, notify, reset }}>{children}</StoreContext.Provider>;
+  return <StoreContext.Provider value={{ s, toasts, run, commit, notify, reset }}>{children}
+    {saving && <div role="status" className="fixed inset-0 z-[60] grid place-content-center bg-slate-900/30"><span className="rounded-lg bg-white px-5 py-3 font-semibold shadow-lg">Saving…</span></div>}
+  </StoreContext.Provider>;
 }
 export const me = (s: State) => s.staff.find(x => x.id === s.currentStaffId) ?? s.staff[0];
 export const staffName = (s: State, id: string) => s.staff.find(x => x.id === id)?.name ?? '—';

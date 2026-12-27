@@ -9,7 +9,7 @@ import { phoneCheck, METHODS } from '../components/forms';
 import type { Delivery, Method, DeliveryStatus } from '../types';
 
 export default function Deliveries() {
-  const { s, run } = useStore();
+  const { s, run, commit } = useStore();
   const [tab, setTab] = useState<'Open' | 'Completed' | 'Cancelled' | 'All'>('Open');
   const [q, setQ] = useState(''), [status, setStatus] = useState('Any status');
   const [creating, setCreating] = useState(false);
@@ -66,7 +66,7 @@ export default function Deliveries() {
     {closing && <Modal title={`Deliver to ${closing.name}`} onClose={() => setClosing(null)}>
       <p className="mb-3 text-slate-600">Total due <b>{kes(total(closing))}</b>. Confirming records the sale and takes the items out of stock.</p>
       <Form submit="Confirm delivered" initial={{ paid: String(total(closing)), method: 'M-Pesa' }} fields={[{ name: 'paid', label: 'Amount collected (KES)', type: 'number', min: 0, required: true, hint: closing.customerId ? 'Enter less to leave a balance on credit.' : undefined }, { name: 'method', label: 'Method', type: 'select', options: METHODS.filter(m => s.business.methods[m]) }, { name: 'ref', label: 'Reference (optional)' }]}
-        onSubmit={v => { if (run(st => A.completeDelivery(st, closing.id, Number(v.paid), v.method as Method, v.ref), 'Delivery completed and sale recorded.')) setClosing(null); }} />
+        onSubmit={v => { commit(st => A.completeDelivery(st, closing.id, Number(v.paid), v.method as Method, v.ref), 'Delivery completed and sale recorded.').then(x => x && setClosing(null)); }} />
     </Modal>}
   </>;
 }

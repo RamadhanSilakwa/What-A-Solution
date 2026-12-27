@@ -26,7 +26,11 @@ export interface WaterTest { id: string; date: string; point: string; ph: number
 export interface Business { name: string; phone: string; email: string; location: string; model: Model; openingCash: number; methods: Record<Method, boolean> }
 export interface Prefs { chartPeriod: 'daily' | 'weekly' | 'monthly'; showAlerts: boolean; compact: boolean }
 
+/** A change the server must apply (Supabase mode). Ignored in demo mode. */
+export interface Op { fn: string; args: Record<string, unknown> }
+
 export interface State {
+  pending?: Op[];
   version: number; business: Business; prefs: Prefs; currentStaffId: string; seq: number;
   products: Product[]; stock: StockItem[]; movements: Movement[]; sales: Sale[]; payments: Payment[];
   customers: Customer[]; expenses: Expense[]; deliveries: Delivery[]; staff: Staff[]; activities: Activity[];

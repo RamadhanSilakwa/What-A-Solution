@@ -32,7 +32,7 @@ export function Receipt({ sale, onClose }: { sale: Sale; onClose: () => void }) 
 }
 
 export default function POS() {
-  const { s, run, notify } = useStore();
+  const { s, run, commit, notify } = useStore();
   const [customerId, setCustomer] = useState('');
   const [cart, setCart] = useState<Line[]>([]);
   const [discount, setDiscount] = useState('');
@@ -62,11 +62,12 @@ export default function POS() {
   const setLine = (i: number, patch: Partial<Line>) => setCart(c => c.map((l, j) => j === i ? { ...l, ...patch } : l));
   const stockNote = (p: Product) => p.kind === 'bottled' ? `${s.stock.find(i => i.id === p.stockId)!.qty} in stock` : p.kind === 'bulk' ? '100 L per unit' : `Uses ${p.litres} L`;
 
-  const checkout = () => {
+  const checkout = async () => {
     if (mode === 'part' && !(paid > 0 && paid < total)) return notify('A part payment must be above zero and less than the total.', 'error');
-    let made: Sale | undefined;
-    if (!run(st => { const r = A.recordSale(st, { customerId: customerId || null, lines: cart, discount: disc, paid, method: payMethod, ref: payMethod === 'M-Pesa' || payMethod === 'Bank' ? ref.trim() : '' }); made = r.sale; return r.state; }, 'Sale recorded. Stock updated.')) return;
-    setReceipt(made!); setCart([]); setDiscount(''); setPart(''); setRef(''); setCustomer(''); setMode('full');
+    let id = '';
+    const after = await commit(st => { const r = A.recordSale(st, { customerId: customerId || null, lines: cart, discount: disc, paid, method: payMethod, ref: payMethod === 'M-Pesa' || payMethod === 'Bank' ? ref.trim() : '' }); id = r.sale.id; return r.state; }, 'Sale recorded. Stock updated.');
+    if (!after) return;
+    setReceipt(after.sales.find(x => x.id === id) ?? null); setCart([]); setDiscount(''); setPart(''); setRef(''); setCustomer(''); setMode('full');
   };
 
   const history = s.sales.filter(x => (x.no + ' ' + customerName(s, x.customerId)).toLowerCase().includes(q.toLowerCase()) && (status === 'All statuses' || saleStatus(x, paidBy[x.id] ?? 0) === status));

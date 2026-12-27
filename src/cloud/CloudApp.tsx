@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StoreProvider } from '../store';
 import { Form, Card } from '../components/ui';
 import { currentUser, signIn, signOut, rpc } from './api';
-import { load, cloudState, push, type Remote } from './data';
+import { load, cloudState, push, server, type Remote } from './data';
 import type { State } from '../types';
 
 const Screen = ({ title, children }: { title: string; children: ReactNode }) => <div className="mx-auto mt-16 max-w-md p-4">
@@ -20,6 +20,7 @@ export default function CloudApp({ children }: { children: ReactNode }) {
     try { setRemote(await load(userId)); } catch (e) { setError((e as Error).message); if (!currentUser()) setUser(null); }
   }, [userId]);
   useEffect(() => { refresh(); }, [refresh]);
+  const api = useMemo(() => remote ? server(remote.member) : undefined, [remote]);
   const leave = async () => { await signOut(); setUser(null); setRemote(undefined); setError(''); };
   const fail = (e: Error) => setError(e.message);
 
@@ -41,9 +42,9 @@ export default function CloudApp({ children }: { children: ReactNode }) {
   const key = 'was-cloud-v1:' + userId;
   return <StoreProvider key={userId} storageKey={key}
     initial={(cached: State | null) => cloudState(remote, cached)}
-    sync={(a, b) => push(a, b, remote.member.business_id)}>
+    sync={(a, b) => push(a, b, remote.member.business_id)} server={api}>
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900 lg:pl-64">
-      <span>Signed in to Supabase. Only products and customers are saved there; sales, stock and other records stay in this browser.</span>
+      <span>Saved to Supabase: customers, products, sales, payments, stock and production. Expenses, deliveries and maintenance are still only in this browser.</span>
       <button className="cursor-pointer font-semibold underline" onClick={leave}>Sign out</button>
     </div>
     {children}

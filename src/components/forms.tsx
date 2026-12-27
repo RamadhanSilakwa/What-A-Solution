@@ -40,7 +40,7 @@ export function ExpenseModal({ onClose }: { onClose: () => void }) {
 }
 
 export function PaymentModal({ customer, owed, onClose }: { customer: Customer; owed: number; onClose: () => void }) {
-  const { run, s } = useStore();
+  const { commit, s } = useStore();
   return <Modal title={`Record payment from ${customer.name}`} onClose={onClose}>
     <p className="mb-3 text-slate-600">Oldest unpaid sales are settled first. This records money you have received; no payment is processed.</p>
     <Form submit="Record payment" initial={{ amount: String(owed), method: 'M-Pesa' }} fields={[
@@ -48,8 +48,7 @@ export function PaymentModal({ customer, owed, onClose }: { customer: Customer; 
       { name: 'method', label: 'Method', type: 'select', options: METHODS.filter(m => s.business.methods[m]) },
       { name: 'ref', label: 'Reference (optional)' },
     ]} onSubmit={v => {
-      if (!run(st => A.recordPayment(st, customer.id, Number(v.amount), v.method as Method, v.ref), 'Payment recorded.')) return false;
-      onClose(); return true;
+      commit(st => A.recordPayment(st, customer.id, Number(v.amount), v.method as Method, v.ref), 'Payment recorded.').then(x => x && onClose());
     }} />
   </Modal>;
 }

@@ -7,6 +7,8 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => new Date().toISOString();
 const log = (s: State, text: string): State => ({ ...s, activities: [{ id: uid(), date: now(), staffId: s.currentStaffId, text }, ...s.activities].slice(0, 300) });
 
+const queue = (s: State, fn: string, args: Record<string, unknown>): State => ({ ...s, pending: [...(s.pending ?? []), { fn, args }] });
+
 /** Apply signed stock changes, refusing to go below zero, and record each movement. */
 function move(s: State, changes: { itemId: string; qty: number; type: MovementType; note: string }[]): State {
   const delta: Record<string, number> = {};
@@ -51,6 +53,7 @@ export function recordSale(s: State, i: SaleInput): { state: State; sale: Sale }
   let n = move(s, consumption(s, i.lines, no));
   n = { ...n, seq: n.seq + 1, sales: [sale, ...n.sales] };
   if (i.paid > 0) n = { ...n, payments: [{ id: uid(), date: sale.date, saleId: sale.id, customerId: i.customerId, amount: i.paid, method: i.method, ref: i.ref, staffId: s.currentStaffId }, ...n.payments] };
+  n = queue(n, 'record_sale', { sale_id: sale.id, customer: i.customerId, lines: i.lines, discount: i.discount, fee, paid: i.paid, method: i.method, ref: i.ref, delivery: i.deliveryId ?? null, expected_total: total });
   return { state: log(n, `Recorded sale ${no} (${kes(total)}${i.paid < total ? `, ${kes(total - i.paid)} on credit` : ''})`), sale };
 }
 
@@ -68,7 +71,7 @@ export function recordPayment(s: State, customerId: string, amount: number, meth
     pays.push({ id: uid(), date: now(), saleId: x.id, customerId, amount: a, method, ref, staffId: s.currentStaffId });
   }
   const c = s.customers.find(x => x.id === customerId)!;
-  return log({ ...s, payments: [...pays, ...s.payments] }, `Received ${kes(amount)} from ${c.name} by ${method}`);
+  return log(queue({ ...s, payments: [...pays, ...s.payments] }, 'record_payment', { customer: customerId, amount, method, ref }), `Received ${kes(amount)} from ${c.name} by ${method}`);
 }
 
 export function saveCustomer(s: State, c: Customer): State {
@@ -89,7 +92,7 @@ export function receiveStock(s: State, itemId: string, qty: number, supplier: st
   if (!(qty > 0)) throw new Error('Enter a quantity above zero.');
   if (cost < 0) throw new Error('Cost cannot be negative.');
   const item = s.stock.find(i => i.id === itemId)!;
-  let n = move(s, [{ itemId, qty, type: 'Received', note: `From ${supplier}` }]);
+  let n = queue(move(s, [{ itemId, qty, type: 'Received', note: `From ${supplier}` }]), 'move_stock', { item: itemId, change: qty, kind: 'Received', why: `From ${supplier}` });
   if (cost > 0) n = addExpense(n, { date: dayKey(), category: item.group === 'Water' ? 'Water supply' : 'Packaging', amount: cost, description: `${num(qty)} ${item.unit} ${item.name} from ${supplier}`, method });
   return log(n, `Received ${num(qty)} ${item.unit} of ${item.name} from ${supplier}`);
 }
@@ -97,16 +100,16 @@ export function receiveStock(s: State, itemId: string, qty: number, supplier: st
 export function adjustStock(s: State, itemId: string, change: number, type: 'Adjustment' | 'Damaged / lost', reason: string): State {
   if (!change) throw new Error('Enter a change other than zero.');
   const item = s.stock.find(i => i.id === itemId)!;
-  return log(move(s, [{ itemId, qty: change, type, note: reason }]), `${type}: ${change > 0 ? '+' : ''}${num(change)} ${item.unit} ${item.name}`);
+  return log(queue(move(s, [{ itemId, qty: change, type, note: reason }]), 'move_stock', { item: itemId, change, kind: type, why: reason }), `${type}: ${change > 0 ? '+' : ''}${num(change)} ${item.unit} ${item.name}`);
 }
 
 export function fillContainers(s: State, size: '189' | '20', qty: number): State {
   if (!(qty > 0) || !Number.isInteger(qty)) throw new Error('Enter a whole number of containers.');
   const litres = size === '189' ? 18.9 : 20, note = `Filled ${qty} × ${litres} L`;
-  return log(move(s, [
+  return log(queue(move(s, [
     { itemId: `empty${size}`, qty: -qty, type: 'Filled', note }, { itemId: `filled${size}`, qty, type: 'Filled', note },
     { itemId: 'water', qty: -qty * litres, type: 'Filled', note }, { itemId: 'caps', qty: -qty, type: 'Filled', note },
-  ]), note + ' containers');
+  ]), 'fill_containers', { size, how_many: qty }), note + ' containers');
 }
 
 export function recordProduction(s: State, p: Omit<Production, 'id' | 'staffId'>): State {
@@ -116,7 +119,7 @@ export function recordProduction(s: State, p: Omit<Production, 'id' | 'staffId'>
   if (p.date > dayKey()) throw new Error('Production date cannot be in the future.');
   const note = `Production run ${p.date}`;
   const n = move(s, [{ itemId: 'raw', qty: -p.raw, type: 'Production', note }, { itemId: 'water', qty: p.output, type: 'Production', note }]);
-  return log({ ...n, production: [{ ...p, id: uid(), staffId: s.currentStaffId }, ...n.production] }, `Produced ${num(p.output)} L from ${num(p.raw)} L raw water`);
+  return log(queue({ ...n, production: [{ ...p, id: uid(), staffId: s.currentStaffId }, ...n.production] }, 'record_production', { run_date: p.date, raw: p.raw, output: p.output, activities: p.activities, notes: p.notes }), `Produced ${num(p.output)} L from ${num(p.raw)} L raw water`);
 }
 
 export function createDelivery(s: State, d: Omit<Delivery, 'id' | 'status' | 'saleId'>): State {
@@ -141,4 +144,9 @@ export function completeDelivery(s: State, id: string, paid: number, method: Met
   if (d.status !== 'Out for delivery') throw new Error('Mark the delivery as out for delivery first.');
   const { state, sale } = recordSale(s, { customerId: d.customerId, lines: d.lines, discount: 0, fee: d.fee, paid, method, ref, deliveryId: d.id });
   return log({ ...state, deliveries: state.deliveries.map(x => x.id === id ? { ...x, status: 'Delivered', saleId: sale.id } : x) }, `Delivered order to ${d.name}`);
+}
+
+export function setMinimums(s: State, levels: Record<string, number>): State {
+  if (Object.values(levels).some(v => !(v >= 0))) throw new Error('Minimum levels cannot be negative.');
+  return s.stock.filter(i => i.id in levels && levels[i.id] !== i.min).reduce((n, i) => queue({ ...n, stock: n.stock.map(x => x.id === i.id ? { ...x, min: levels[i.id] } : x) }, 'set_min', { item: i.id, level: levels[i.id] }), s);
 }

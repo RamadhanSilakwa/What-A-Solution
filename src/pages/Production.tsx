@@ -17,7 +17,7 @@ export function ModelPicker() {
 }
 
 export default function Production() {
-  const { s, run } = useStore();
+  const { s, commit } = useStore();
   const [acts, setActs] = useState<string[]>(ACTIVITIES.slice(0, 4));
   const runs = [...s.production].sort((a, b) => b.date.localeCompare(a.date));
   const recent = runs.filter(p => inRange(p.date, lastDays(30)));
@@ -37,7 +37,7 @@ export default function Production() {
           <Form submit="Save production run" initial={{ date: dayKey() }} fields={[
             { name: 'date', label: 'Production date', type: 'date', required: true }, { name: 'raw', label: 'Raw water processed (L)', type: 'number', required: true, min: 1 },
             { name: 'output', label: 'Purified water produced (L)', type: 'number', required: true, min: 0 }, { name: 'notes', label: 'Notes' },
-          ]} onSubmit={v => run(st => A.recordProduction(st, { date: v.date, raw: Number(v.raw), output: Number(v.output), notes: v.notes, activities: acts }), 'Production recorded. Stock updated.')}>
+          ]} onSubmit={v => commit(st => A.recordProduction(st, { date: v.date, raw: Number(v.raw), output: Number(v.output), notes: v.notes, activities: acts }), 'Production recorded. Stock updated.').then(Boolean)}>
             {v => <><div className="mb-2 rounded-lg bg-slate-50 p-2">Loss / wastage: <b>{v.raw && v.output ? num(Number(v.raw) - Number(v.output)) + ' L' : '—'}</b></div>
               <fieldset><legend className="mb-1 text-xs font-semibold text-slate-600">Filtration and purification done</legend><div className="grid grid-cols-2 gap-1">{ACTIVITIES.map(a => <label key={a} className="flex items-center gap-2"><input type="checkbox" checked={acts.includes(a)} onChange={() => setActs(x => x.includes(a) ? x.filter(y => y !== a) : [...x, a])} />{a}</label>)}</div></fieldset></>}
           </Form>

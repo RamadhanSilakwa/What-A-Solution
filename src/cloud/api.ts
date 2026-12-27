@@ -46,7 +46,15 @@ export async function signOut() {
   keep(null);
   if (t) await call('/auth/v1/logout?scope=local', { method: 'POST' }, t).catch(() => {});
 }
-export const select = async <T,>(table: string, query = 'select=*') => call(`/rest/v1/${table}?${query}`, {}, await token()) as Promise<T[]>;
+/** Reads every matching row; the API returns at most 1,000 per request. Give an `order` for stable pages. */
+export async function select<T>(table: string, query = 'select=*') {
+  const all: T[] = [];
+  for (;;) {
+    const page = await call(`/rest/v1/${table}?${query}&limit=1000&offset=${all.length}`, {}, await token()) as T[];
+    all.push(...page);
+    if (page.length < 1000) return all;
+  }
+}
 export const upsert = async (table: string, rows: object[], conflict: string) =>
   call(`/rest/v1/${table}?on_conflict=${conflict}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) }, await token());
 export const rpc = async (fn: string, args: object) => call(`/rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) }, await token());

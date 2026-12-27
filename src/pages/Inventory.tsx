@@ -9,7 +9,7 @@ import { METHODS } from '../components/forms';
 import type { Method, StockItem } from '../types';
 
 export default function Inventory() {
-  const { s, run } = useStore();
+  const { s, commit } = useStore();
   const role = me(s).role, manage = role !== 'attendant';
   const [tab, setTab] = useState<'Stock levels' | 'Movement history'>('Stock levels');
   const [modal, setModal] = useState<{ kind: 'receive' | 'adjust' | 'damage' | 'fill' | 'min'; item?: StockItem } | null>(null);
@@ -56,23 +56,23 @@ export default function Inventory() {
         { name: 'item', label: 'Item', type: 'select', options: options.filter(([id]) => !id.startsWith('filled') && (usesSupplier(s) || id !== 'water') && (usesProduction(s) || id !== 'raw')) },
         { name: 'qty', label: 'Quantity', type: 'number', required: true, min: 1 }, { name: 'supplier', label: 'Supplier', required: true },
         { name: 'cost', label: 'Total cost (KES)', type: 'number', min: 0, hint: 'Above zero is also logged as an expense.' }, { name: 'method', label: 'Paid by', type: 'select', options: METHODS },
-      ]} onSubmit={v => { if (run(st => A.receiveStock(st, v.item, Number(v.qty), v.supplier, Number(v.cost), v.method as Method), 'Stock received.')) close(); }} />
+      ]} onSubmit={v => { commit(st => A.receiveStock(st, v.item, Number(v.qty), v.supplier, Number(v.cost), v.method as Method), 'Stock received.').then(x => x && close()); }} />
     </Modal>}
     {(modal?.kind === 'adjust' || modal?.kind === 'damage') && <Modal title={modal.kind === 'adjust' ? 'Adjust stock' : 'Record damaged or lost stock'} onClose={close}>
       <Form submit="Save" fields={[
         { name: 'item', label: 'Item', type: 'select', options: modal.kind === 'damage' ? [...options].sort((a) => a[0].startsWith('empty') ? -1 : 1) : options },
         { name: 'qty', label: modal.kind === 'adjust' ? 'Change (+ or -)' : 'Quantity damaged or lost', type: 'number', required: true, ...(modal.kind === 'damage' ? { min: 1 } : {}) },
         { name: 'reason', label: 'Reason', type: 'textarea', required: true },
-      ]} onSubmit={v => { const d = modal.kind === 'damage'; if (run(st => A.adjustStock(st, v.item, d ? -Math.abs(Number(v.qty)) : Number(v.qty), d ? 'Damaged / lost' : 'Adjustment', v.reason), 'Stock updated.')) close(); }} />
+      ]} onSubmit={v => { const d = modal.kind === 'damage'; commit(st => A.adjustStock(st, v.item, d ? -Math.abs(Number(v.qty)) : Number(v.qty), d ? 'Damaged / lost' : 'Adjustment', v.reason), 'Stock updated.').then(x => x && close()); }} />
     </Modal>}
     {modal?.kind === 'fill' && <Modal title="Fill containers" onClose={close}>
       <p className="mb-3 text-slate-600">Turns empty bottles into ready-to-sell containers, using purified water and one seal each.</p>
       <Form submit="Fill" fields={[{ name: 'size', label: 'Size', type: 'select', options: [['189', `18.9 L (${name('empty189').qty} empties)`], ['20', `20 L (${name('empty20').qty} empties)`]] }, { name: 'qty', label: 'How many', type: 'number', required: true, min: 1 }]}
-        onSubmit={v => { if (run(st => A.fillContainers(st, v.size as '189' | '20', Number(v.qty)), 'Containers filled.')) close(); }} />
+        onSubmit={v => { commit(st => A.fillContainers(st, v.size as '189' | '20', Number(v.qty)), 'Containers filled.').then(x => x && close()); }} />
     </Modal>}
     {modal?.kind === 'min' && <Modal title={`Minimum level: ${modal.item!.name}`} onClose={close}>
       <Form submit="Save" initial={{ min: String(modal.item!.min) }} fields={[{ name: 'min', label: `Alert at or below (${modal.item!.unit})`, type: 'number', required: true, min: 0 }]}
-        onSubmit={v => { run(st => ({ ...st, stock: st.stock.map(i => i.id === modal.item!.id ? { ...i, min: Number(v.min) } : i) }), 'Minimum level saved.'); close(); }} />
+        onSubmit={v => { commit(st => A.setMinimums(st, { [modal.item!.id]: Number(v.min) }), 'Minimum level saved.').then(x => x && close()); }} />
     </Modal>}
   </>;
 }

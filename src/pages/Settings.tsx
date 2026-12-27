@@ -7,7 +7,7 @@ import { ModelPicker } from './Production';
 import type { Product } from '../types';
 
 export default function Settings() {
-  const { s, run, reset } = useStore();
+  const { s, run, commit, reset } = useStore();
   const [confirm, setConfirm] = useState(false);
   const b = s.business;
   const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-slate-100 py-2.5"><span>{label}</span><input type="checkbox" className="size-4 accent-cyan-700" checked={on} onChange={e => set(e.target.checked)} /></label>;
@@ -43,7 +43,7 @@ export default function Settings() {
       </Card>
       <Card title="Minimum stock levels">
         <Form submit="Save minimums" initial={Object.fromEntries(s.stock.map(i => [i.id, String(i.min)]))} fields={s.stock.map(i => ({ name: i.id, label: `${i.name} (${i.unit})`, type: 'number' as const, min: 0, required: true }))}
-          onSubmit={v => { run(st => ({ ...st, stock: st.stock.map(i => ({ ...i, min: Number(v[i.id]) })) }), 'Minimum levels saved.'); }} />
+          onSubmit={v => { commit(st => A.setMinimums(st, Object.fromEntries(st.stock.map(i => [i.id, Number(v[i.id])]))), 'Minimum levels saved.'); }} />
       </Card>
       <Card title="Demonstration data"><p className="mb-3 text-slate-600">Everything here is fictional. Restoring removes all changes you have made in this browser.</p><button className="btn btn-danger" onClick={() => setConfirm(true)}>Restore demo data</button></Card>
     </div>
