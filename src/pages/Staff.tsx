@@ -6,6 +6,7 @@ import { sum } from '../lib/selectors';
 import { kes, fmtDateTime } from '../lib/format';
 import { PageHeader, Card, Badge, Modal, Form, Search, Filter } from '../components/ui';
 import { phoneCheck } from '../components/forms';
+import { CLOUD } from '../cloud/config';
 import type { Role, Staff as S } from '../types';
 
 export const ROLES: Record<Role, [string, string]> = {
@@ -22,6 +23,7 @@ export default function Staff() {
     if (x.id === st.currentStaffId) throw new Error('You cannot deactivate the account you are using.');
     return { ...st, staff: st.staff.map(y => y.id === x.id ? { ...y, active: !y.active } : y) };
   }, `${x.name} ${x.active ? 'deactivated' : 'activated'}.`);
+  if (CLOUD) return <><PageHeader title="Staff" /><Card><p>Staff logins are managed in Supabase for now. See <b>supabase/README.md</b> in the project.</p></Card></>;
   return <>
     <PageHeader title="Staff" sub="Roles are simulated: switch with “Viewing as” at the top"><button className="btn btn-primary" onClick={() => setEdit('new')}><LuUserPlus />Add staff</button></PageHeader>
     <div className="mb-4 grid gap-3 md:grid-cols-3">{Object.entries(ROLES).map(([k, [n, d]]) => <div key={k} className="card !p-4"><b className="text-brand-900">{n}</b><p className="text-xs text-slate-500">{d}</p></div>)}</div>
