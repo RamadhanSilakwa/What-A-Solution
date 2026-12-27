@@ -1,6 +1,8 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { StoreProvider, useStore, me } from './store';
+import CloudApp from './cloud/CloudApp';
+import { CLOUD } from './cloud/config';
 import { Layout, allowed, type PageId } from './components/Layout';
 import Overview from './pages/Overview';
 import POS from './pages/POS';
@@ -26,4 +28,4 @@ function App() {
   const View = VIEWS[page];
   return <Layout page={page} go={go}><View go={go} /></Layout>;
 }
-createRoot(document.getElementById('root')!).render(<StoreProvider><App /></StoreProvider>);
+createRoot(document.getElementById('root')!).render(CLOUD ? <CloudApp><App /></CloudApp> : <StoreProvider><App /></StoreProvider>);

@@ -32,3 +32,6 @@ Install and build, then open `dist/index.html` in a browser:
 ## Differences from the brief
 - Charts are small SVG components (`src/components/charts.tsx`), not Recharts.
 - Lucide icons come from the `react-icons/lu` set.
+
+## Supabase
+Optional. See `supabase/README.md`. Without a `.env` file the app runs in demo mode.

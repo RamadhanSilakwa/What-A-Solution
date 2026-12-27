@@ -59,7 +59,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 export const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) =>
   <label className="block"><span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>{children}{hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}</label>;
 
-export type FieldDef = { name: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'tel' | 'email'; options?: (string | [string, string])[]; required?: boolean; hint?: string; min?: number; step?: string; check?: (v: string) => string | null };
+export type FieldDef = { name: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'tel' | 'email' | 'password'; options?: (string | [string, string])[]; required?: boolean; hint?: string; min?: number; step?: string; check?: (v: string) => string | null };
 /** Small validated form. onSubmit returns true when the action succeeded. */
 export function Form({ fields, initial = {}, submit, onSubmit, children }: { fields: FieldDef[]; initial?: Record<string, string>; submit: string; onSubmit: (v: Record<string, string>) => boolean | void; children?: (v: Record<string, string>) => ReactNode }) {
   const blank = () => Object.fromEntries(fields.map(f => [f.name, initial[f.name] ?? (f.type === 'select' ? [f.options?.[0]].flat()[0] ?? '' : '')]));
@@ -69,13 +69,13 @@ export function Form({ fields, initial = {}, submit, onSubmit, children }: { fie
     e.preventDefault();
     const bad: Record<string, string> = {};
     for (const f of fields) {
-      const x = (v[f.name] ?? '').trim();
+      const x = f.type === 'password' ? v[f.name] ?? '' : (v[f.name] ?? '').trim();
       if (f.required && !x) bad[f.name] = 'This field is required.';
       else if (x && f.type === 'number' && (!Number.isFinite(Number(x)) || (f.min !== undefined && Number(x) < f.min))) bad[f.name] = `Enter a number of at least ${f.min ?? 0}.`;
       else if (x && f.check?.(x)) bad[f.name] = f.check(x)!;
     }
     setErr(bad);
-    if (!Object.keys(bad).length && onSubmit(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]))) === true) setV(blank());
+    if (!Object.keys(bad).length && onSubmit(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fields.find(f => f.name === k)?.type === 'password' ? x : x.trim()]))) === true) setV(blank());
   }}>
     {fields.map(f => {
       const p = { className: 'input' + (err[f.name] ? ' !border-rose-400' : ''), name: f.name, value: v[f.name] ?? '', onChange: (e: { target: { value: string } }) => setV({ ...v, [f.name]: e.target.value }) };
