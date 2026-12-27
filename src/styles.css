@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@theme {
+  --color-brand-50:#eef8fc; --color-brand-100:#d5eef7; --color-brand-500:#0891b2; --color-brand-600:#0e7490; --color-brand-900:#0b2a4a; --color-brand-950:#071c33;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+body { @apply bg-slate-50 text-slate-800 antialiased text-sm; }
+@layer components {
+.card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 min-w-0; }
+.btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed; }
+.btn-primary { @apply bg-brand-600 text-white hover:bg-brand-900; }
+.btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-100; }
+.btn-danger { @apply border border-rose-200 bg-white text-rose-700 hover:bg-rose-50; }
+.btn-sm { @apply px-2 py-1 text-xs; }
+.input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100; }
+.th { @apply px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap; }
+.td { @apply px-3 py-3 align-middle; }
+.compact .td { @apply py-1.5; }
+}
+*:focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
